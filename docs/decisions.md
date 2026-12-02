@@ -6,6 +6,7 @@
 - Application source is placed under `src/`, with `@/*` resolving to `src/*`.
 - shadcn/ui is initialized with the Radix base and neutral CSS variables. No individual UI component is installed until it is needed.
 - Prettier is used for formatting and `eslint-config-prettier` disables conflicting ESLint formatting rules.
+- Planner frontend Mock Contracts live in `src/features/planner/mock-data.ts` and `types.ts`. They are explicitly labelled in the UI and must be replaced by the backend Contract adapter before production release.
 
 ## Open
 

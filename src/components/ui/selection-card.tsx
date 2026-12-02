@@ -1,20 +1,27 @@
-import type { ReactNode } from "react";
+import type { ChangeEvent, ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 type SelectionCardProps = {
+  checked?: boolean;
+  children?: ReactNode;
+  defaultChecked?: boolean;
   description?: string;
+  disabled?: boolean;
   name: string;
+  onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
   selectionType?: "radio" | "checkbox";
   title: string;
   value: string;
-  defaultChecked?: boolean;
-  children?: ReactNode;
 };
 
 function SelectionCard({
+  checked,
   children,
   defaultChecked = false,
   description,
+  disabled = false,
   name,
+  onChange,
   selectionType = "radio",
   title,
   value,
@@ -22,12 +29,15 @@ function SelectionCard({
   const inputId = `${name}-${value}`;
 
   return (
-    <label className="group relative block cursor-pointer" htmlFor={inputId}>
+    <label className={cn("group relative block", disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer")} htmlFor={inputId}>
       <input
+        checked={checked}
         className="peer sr-only"
-        defaultChecked={defaultChecked}
+        defaultChecked={checked === undefined ? defaultChecked : undefined}
+        disabled={disabled}
         id={inputId}
         name={name}
+        onChange={onChange}
         type={selectionType}
         value={value}
       />

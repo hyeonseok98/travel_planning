@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
@@ -19,17 +20,15 @@ const buttonVariants = cva(
         lg: "h-13 px-space-6 text-body-large",
       },
     },
-    defaultVariants: {
-      variant: "primary",
-      size: "md",
-    },
+    defaultVariants: { variant: "primary", size: "md" },
   },
 );
 
-type ButtonProps = ComponentProps<"button"> & VariantProps<typeof buttonVariants>;
+type ButtonProps = ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { asChild?: boolean };
 
-function Button({ className, variant, size, type = "button", ...props }: ButtonProps) {
-  return <button className={cn(buttonVariants({ variant, size }), className)} type={type} {...props} />;
+function Button({ asChild = false, className, size, type = "button", variant, ...props }: ButtonProps) {
+  const Component = asChild ? Slot.Root : "button";
+  return <Component className={cn(buttonVariants({ variant, size }), className)} type={asChild ? undefined : type} {...props} />;
 }
 
 export { Button, buttonVariants };
