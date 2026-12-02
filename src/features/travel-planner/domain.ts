@@ -96,6 +96,10 @@ function startWindow(product: Product, startTime: string): { start: number; end:
 }
 
 function isOpen(product: Product, date: string): boolean {
+  const dateOnly = /^(\d{2})\/(\d{2})만$/.exec(product.openDays);
+  if (dateOnly) {
+    return date.slice(5) === `${dateOnly[1]}-${dateOnly[2]}` && !product.closedDates.includes(date);
+  }
   return product.openDays.includes(weekday(date)) && !product.closedDates.includes(date);
 }
 
@@ -167,10 +171,11 @@ function validateLodging(
     const date = isoDateOffset(stay.checkInDate, index);
     const stock = stockFor(inventory, product.productId, date);
     if (!isOpen(product, date)) failures.push({ code: 'CLOSED_DAY', message: '숙소 운영일이 아닙니다.', productId: product.productId, date });
-    if (stock === undefined || stock === 0 || (stock !== null && stock < rooms)) {
+    if (stock === undefined || stock === null || stock === 0 || stock < rooms) {
       failures.push({ code: 'OUT_OF_STOCK', message: '숙소 연박 재고가 부족합니다.', productId: product.productId, date });
     }
-    costs.push(calculateCost(product, rooms, travelers));
+    const quantity = product.priceUnit.startsWith('1실') ? rooms : 1;
+    costs.push(calculateCost(product, quantity, travelers));
   }
   return product.area;
 }
@@ -208,7 +213,7 @@ export function validateItinerary(
     }
     const stock = stockFor(inventory, product.productId, item.date);
     const needed = product.priceUnit.startsWith('1실') ? quantity : travelers * quantity;
-    if (stock === undefined || stock === 0 || (stock !== null && stock < needed)) {
+    if (stock === undefined || stock === null || stock === 0 || stock < needed) {
       failures.push({ code: 'OUT_OF_STOCK', message: '날짜별 재고가 부족합니다.', productId: product.productId, date: item.date });
     }
     if ((input.request.party.childAges ?? []).some((age) => age < product.minAge)) {
@@ -228,7 +233,7 @@ export function validateItinerary(
   for (const [date, entries] of byDate) {
     entries.sort((left, right) => left.start - right.start);
     let previousArea = date === input.request.arrival.date ? '공항' : lodgingArea;
-    let previousEnd = date === input.request.arrival.date ? minuteOfDay(input.request.arrival.time) ?? 0 : 0;
+    let previousEnd = date === input.request.arrival.date ? minuteOfDay(input.request.arrival.time) ?? 0 : 540;
     if (previousArea === '공항') {
       previousArea = '신도심';
       previousEnd += 30;
@@ -264,7 +269,7 @@ export function validateItinerary(
 
 export function canUseProductOn(product: Product, date: string, inventory: ProductInventory[], people: number): boolean {
   const stock = stockFor(inventory, product.productId, date);
-  return isOpen(product, date) && stock !== undefined && stock !== 0 && (stock === null || stock >= people);
+  return isOpen(product, date) && stock !== undefined && stock !== null && stock >= people;
 }
 
 export function availableStartTimes(product: Product): string[] {

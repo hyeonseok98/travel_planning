@@ -51,10 +51,10 @@ function addFirstFeasibleItem(
   product: Product,
   products: Product[],
   inventory: ProductInventory[],
+  targetDates = dateRange(base.request.arrival.date, base.request.departure.date),
 ): ItineraryItem | undefined {
-  const dates = dateRange(base.request.arrival.date, base.request.departure.date);
   const people = travelerCount(base.request);
-  for (const date of dates) {
+  for (const date of targetDates) {
     if (!canUseProductOn(product, date, inventory, people)) continue;
     for (const startTime of availableStartTimes(product)) {
       const candidate = { productId: product.productId, date, startTime };
@@ -69,6 +69,49 @@ function addFirstFeasibleItem(
   return undefined;
 }
 
+function lodgingNightCost(product: Product, rooms: number, travelers: number): number {
+  return product.priceUnit.startsWith('1실') ? product.price * rooms : product.price * travelers;
+}
+
+function getDailyItemTarget(request: PlannerRequest): number {
+  if (request.naturalLanguageRequest?.includes("일정 밀도: packed")) return 4;
+  if (request.naturalLanguageRequest?.includes("일정 밀도: relaxed")) return 2;
+  return 3;
+}
+
+function shouldAddRestaurants(request: PlannerRequest): boolean {
+  return !request.naturalLanguageRequest?.includes("식당 예약: none");
+}
+
+function countItemsOnDate(items: ItineraryItem[], date: string): number {
+  return items.filter((item) => item.date === date).length;
+}
+
+function fillDailyActivities(
+  input: ItineraryInput,
+  products: Product[],
+  inventory: ProductInventory[],
+): void {
+  const dates = dateRange(input.request.arrival.date, input.request.departure.date);
+  const target = getDailyItemTarget(input.request);
+  const allowRestaurants = shouldAddRestaurants(input.request);
+  const candidates = products
+    .filter((product) => product.category !== "숙소")
+    .filter((product) => allowRestaurants || product.category !== "맛집")
+    .sort((left, right) => scoreProduct(right, input.request) - scoreProduct(left, input.request));
+
+  for (const [index, date] of dates.entries()) {
+    const isTravelDay = index === 0 || index === dates.length - 1;
+    const dailyTarget = Math.max(1, target - (isTravelDay ? 1 : 0));
+    for (const product of candidates) {
+      if (countItemsOnDate(input.items, date) >= dailyTarget) break;
+      if (input.items.some((item) => item.productId === product.productId)) continue;
+      const item = addFirstFeasibleItem(input, product, products, inventory, [date]);
+      if (item) input.items.push(item);
+    }
+  }
+}
+
 function selectLodging(
   request: PlannerRequest,
   products: Product[],
@@ -76,11 +119,17 @@ function selectLodging(
 ): ItineraryInput['lodging'] | undefined {
   const nights = Math.max(0, dateRange(request.arrival.date, request.departure.date).length - 1);
   const people = travelerCount(request);
+  const lodgingTags = new Set(['호텔', '료칸', '전통가옥', '캡슐', '게스트하우스', '레지던스']);
+  const requestedLodgingTags = (request.preferredTags ?? []).filter((tag) => lodgingTags.has(tag));
   const selection = products
     .filter((product) => product.category === '숙소')
+    .filter((product) => requestedLodgingTags.length === 0 || requestedLodgingTags.some((tag) => product.tags.includes(tag)))
     .map((product) => ({ product, rooms: Math.ceil(people / Math.max(1, Number(/(\d+)인/.exec(product.tags.join(','))?.[1] ?? 1))) }))
     .filter(({ product, rooms }) => Array.from({ length: nights }, (_, index) => index).every((index) => canUseProductOn(product, dateRange(request.arrival.date, request.departure.date)[index], inventory, rooms)))
-    .sort((left, right) => left.product.price * left.rooms - right.product.price * right.rooms)[0];
+    .sort((left, right) => {
+      const costDifference = lodgingNightCost(left.product, left.rooms, people) - lodgingNightCost(right.product, right.rooms, people);
+      return costDifference === 0 ? scoreProduct(right.product, request) - scoreProduct(left.product, request) : costDifference;
+    })[0];
   return selection
     ? { productId: selection.product.productId, checkInDate: request.arrival.date, nights, rooms: selection.rooms }
     : undefined;
@@ -118,13 +167,7 @@ export function generateItinerary(
   input.lodging = selectLodging(request, products, inventory);
   if (!input.lodging) unfulfilled.push({ code: 'OUT_OF_STOCK', message: '여행 기간 전체를 수용하는 숙소를 찾을 수 없습니다.' });
 
-  const restaurant = products
-    .filter((product) => product.category === '맛집')
-    .sort((left, right) => scoreProduct(right, request) - scoreProduct(left, request))[0];
-  if (restaurant) {
-    const meal = addFirstFeasibleItem(input, restaurant, products, inventory);
-    if (meal) input.items.push(meal);
-  }
+  fillDailyActivities(input, products, inventory);
 
   const validation = validateItinerary(input, products, inventory);
   return { input, validation: { ...validation, valid: validation.valid && unfulfilled.length === 0, failures: [...validation.failures, ...unfulfilled] }, unfulfilled };
