@@ -13,3 +13,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Read [docs/engineering.md](docs/engineering.md) for code conventions, [docs/architecture.md](docs/architecture.md) for module boundaries, [docs/design-system.md](docs/design-system.md) for UI ownership, and [docs/decisions.md](docs/decisions.md) for accepted decisions.
 
 Before implementation, inspect relevant existing code and keep changes scoped. Use pnpm. After a meaningful change, run `pnpm typecheck`, `pnpm lint`, and `pnpm build` when the change affects the relevant surface. Do not add UI, routes, data libraries, or environment variables before a concrete requirement exists.
+
+## Commit handoff
+
+After every completed task, provide a Conventional Commit-style commit title with a prefix (`feat`, `fix`, `refactor`, `docs`, `style`, `chore`, or `test`) and a concise commit body that explains the change and validation performed.
