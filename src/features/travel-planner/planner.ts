@@ -87,6 +87,11 @@ function countItemsOnDate(items: ItineraryItem[], date: string): number {
   return items.filter((item) => item.date === date).length;
 }
 
+function hasShortDepartureWindow(request: PlannerRequest): boolean {
+  const departureHour = Number(request.departure.time.slice(0, 2));
+  return Number.isFinite(departureHour) && departureHour < 16;
+}
+
 function fillDailyActivities(
   input: ItineraryInput,
   products: Product[],
@@ -101,8 +106,9 @@ function fillDailyActivities(
     .sort((left, right) => scoreProduct(right, input.request) - scoreProduct(left, input.request));
 
   for (const [index, date] of dates.entries()) {
-    const isTravelDay = index === 0 || index === dates.length - 1;
-    const dailyTarget = Math.max(1, target - (isTravelDay ? 1 : 0));
+    const isArrivalDay = index === 0;
+    const isShortDepartureDay = index === dates.length - 1 && hasShortDepartureWindow(input.request);
+    const dailyTarget = Math.max(1, target - (isArrivalDay || isShortDepartureDay ? 1 : 0));
     for (const product of candidates) {
       if (countItemsOnDate(input.items, date) >= dailyTarget) break;
       if (input.items.some((item) => item.productId === product.productId)) continue;

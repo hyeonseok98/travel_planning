@@ -26,6 +26,13 @@ function formatEndTime(startTime: string, durationMin: number): string {
   return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+function getTimeOfDayLabel(startTime: string): string {
+  const hour = Number(startTime.slice(0, 2));
+  if (hour < 12) return "오전";
+  if (hour < 17) return "오후";
+  return "저녁";
+}
+
 function ItineraryResult() {
   const [result, setResult] = useState<GeneratedItinerary | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
@@ -69,7 +76,9 @@ function ItineraryResult() {
 
   const dates = getDateRange(result.input.request.arrival.date, result.input.request.departure.date);
   const activeDate = dates[Math.min(activeDay, dates.length - 1)];
-  const items = result.input.items.filter((item) => item.date === activeDate);
+  const items = result.input.items
+    .filter((item) => item.date === activeDate)
+    .sort((left, right) => left.startTime.localeCompare(right.startTime));
   const lodging = result.input.lodging ? productMap.get(result.input.lodging.productId) : undefined;
   const isReservationBlocked = !result.validation.valid;
 
@@ -86,9 +95,9 @@ function ItineraryResult() {
 
         <section aria-labelledby="itinerary-title" className="space-y-space-6">
           <div><p className="text-label font-semibold text-accent">DAY {activeDay + 1}</p><h2 className="text-section-title font-bold" id="itinerary-title">{activeDate} 일정</h2></div>
-          {items.length === 0 ? <Card><p className="text-text-secondary">이 날짜에는 배치된 체험·식당 상품이 없습니다.</p></Card> : <ol className="space-y-space-4">{items.map((item) => {
+          {items.length === 0 ? <Card><p className="text-text-secondary">이 날짜에는 배치된 체험·식당 상품이 없습니다.</p></Card> : <ol className="space-y-space-4">{items.map((item, index) => {
             const product = productMap.get(item.productId);
-            return <li key={`${item.productId}-${item.date}-${item.startTime}`}><article className="flex gap-space-4 rounded-lg bg-surface p-space-4"><div className="w-12 shrink-0 text-label font-semibold text-accent">{item.startTime}</div><div className="min-w-0 flex-1 space-y-space-2"><div className="flex flex-wrap items-center gap-space-2"><Badge variant="neutral">{product?.category ?? "상품"}</Badge><span className="font-mono text-caption text-text-tertiary">{item.productId}</span></div><h3 className="text-heading font-semibold">{product?.name ?? "상품 정보를 확인할 수 없습니다."}</h3>{product ? <p className="flex flex-wrap gap-x-space-3 text-body text-text-secondary"><span className="inline-flex items-center gap-space-1"><MapPin aria-hidden="true" size={16} />{product.area}</span><span className="inline-flex items-center gap-space-1"><Clock3 aria-hidden="true" size={16} />{item.startTime}–{formatEndTime(item.startTime, product.durationMin)}</span></p> : null}<p className="text-label font-medium">수량 {item.quantity ?? 1} · {product ? `${formatPrice(product.price)} / ${product.priceUnit}` : "가격 정보 없음"}</p></div></article></li>;
+            return <li className="relative flex gap-space-4" key={`${item.productId}-${item.date}-${item.startTime}`}><div className="flex w-16 shrink-0 flex-col items-end"><time className="font-semibold tabular-nums text-accent">{item.startTime}</time><span className="mt-space-1 text-caption text-text-tertiary">{getTimeOfDayLabel(item.startTime)}</span></div><div className="relative flex w-4 shrink-0 justify-center"><span aria-hidden="true" className="mt-2 size-3 rounded-full bg-accent ring-4 ring-accent-subtle" />{index < items.length - 1 ? <span aria-hidden="true" className="absolute bottom-[-1.5rem] top-6 w-px bg-divider" /> : null}</div><article className="min-w-0 flex-1 rounded-lg bg-surface p-space-4"><div className="space-y-space-2"><div className="flex flex-wrap items-center gap-space-2"><Badge variant="neutral">{product?.category ?? "상품"}</Badge><span className="font-mono text-caption text-text-tertiary">{item.productId}</span></div><h3 className="text-heading font-semibold">{product?.name ?? "상품 정보를 확인할 수 없습니다."}</h3>{product ? <p className="flex flex-wrap gap-x-space-3 text-body text-text-secondary"><span className="inline-flex items-center gap-space-1"><MapPin aria-hidden="true" size={16} />{product.area}</span><span className="inline-flex items-center gap-space-1"><Clock3 aria-hidden="true" size={16} />{item.startTime}–{formatEndTime(item.startTime, product.durationMin)}</span></p> : null}<p className="text-label font-medium">수량 {item.quantity ?? 1} · {product ? `${formatPrice(product.price)} / ${product.priceUnit}` : "가격 정보 없음"}</p></div></article></li>;
           })}</ol>}
           {lodging ? <Card><p className="text-caption font-semibold text-accent">숙박</p><h3 className="mt-space-1 text-heading font-semibold">{lodging.name}</h3><p className="mt-space-2 text-body text-text-secondary">{lodging.productId} · {result.input.lodging?.nights}박 · {result.input.lodging?.rooms ?? 1}실 · {lodging.area}</p></Card> : null}
         </section>
